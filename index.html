@@ -106,16 +106,17 @@
   .reel::after{bottom:0; background:linear-gradient(0deg,rgba(0,0,0,.5),transparent)}
   .reel .payline{position:absolute; left:6%; right:6%; top:50%; height:2px; z-index:1;
     background:rgba(255,46,126,.55); transform:translateY(-1px)}
-  .digit{font-family:"Anton",sans-serif; font-size:clamp(72px,21vw,118px); line-height:1; color:#22242e;
-    transform:translateZ(0); will-change:transform,opacity}
+  .strip{position:absolute; left:0; right:0; top:50%; will-change:transform}
+  .cell{height:72%; display:flex; align-items:center; justify-content:center}
+  .digit{font-family:"Anton",sans-serif; font-size:clamp(72px,21vw,118px); line-height:1; color:#22242e}
   .digit.odd{color:#b8860b; text-shadow:0 2px 0 #ffe9a8, 0 0 22px rgba(255,201,60,.55)}
   .digit.seven{color:#d81f3e; text-shadow:0 2px 0 #ffd3da, 0 0 26px rgba(255,46,126,.65)}
-  .reel.spinning .digit{animation:reelBlur .22s linear infinite; will-change:transform}
-  @keyframes reelBlur{0%{transform:translateY(-9%) scaleY(1.12)}50%{transform:translateY(7%) scaleY(.94)}100%{transform:translateY(-9%) scaleY(1.12)}}
-  .reel.stopped .digit{animation:reelStop .32s cubic-bezier(.2,1.6,.4,1)}
-  @keyframes reelStop{0%{transform:translateY(-16%)}60%{transform:translateY(4%)}100%{transform:translateY(0)}}
+  .reel.spinning .digit{opacity:.92}
+  
+  .reel.stopped{border-color:#05060a}
+  
   .reel.win{border-color:var(--gold); box-shadow:0 0 26px 4px rgba(255,201,60,.75), inset 0 0 24px rgba(255,201,60,.5)}
-  .reel.dim .digit{opacity:.32}
+  .reel.dim .strip{opacity:.32}
   #reelTags{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; text-align:center;
     font-size:9px; font-weight:900; letter-spacing:.18em; color:#7d8499; margin-top:-3px}
 
@@ -341,9 +342,9 @@
     </div>
 
     <div id="reels">
-      <div class="reel dim" id="reel0"><div class="payline"></div><div class="digit seven">7</div></div>
-      <div class="reel dim" id="reel1"><div class="payline"></div><div class="digit">?</div></div>
-      <div class="reel dim" id="reel2"><div class="payline"></div><div class="digit seven">7</div></div>
+      <div class="reel dim" id="reel0"><div class="payline"></div><div class="strip"></div></div>
+      <div class="reel dim" id="reel1"><div class="payline"></div><div class="strip"></div></div>
+      <div class="reel dim" id="reel2"><div class="payline"></div><div class="strip"></div></div>
     </div>
     <div id="reelTags"><span>1º CILINDRO</span><span>CENTRAL</span><span>3º CILINDRO</span></div>
 
@@ -403,7 +404,7 @@
     <h1>IDLE DEATH GAMBLE</h1>
     <p>Prop de cosplay do Hakari: a roleta gira sozinha, o <b>Riichi</b> abre a cena de romance e o <b>Jackpot</b> libera 4 minutos e 11 segundos de energia infinita.</p>
     <div class="cmds">
-      <div>🎙 Diga <b>“Expansão de Domínio”</b> — ou toque no botão — para ativar.</div>
+      <div>🎙 Diga <b>“Expansão de Domínio”</b> para abrir o domínio e depois <b>“cenário”</b> para a roleta girar e chamar o Riichi — ou use os botões.</div>
       <div>↺ Durante o giro ou o Riichi, diga <b class="gold">“de novo!”</b> / <b class="gold">“continua!”</b> para rebobinar e subir o multiplicador.</div>
       <div>★ <b class="gold">Modo Apresentação</b> (topo) força Riichi e Jackpot em 2 giros, pra foto e vídeo.</div>
     </div>
@@ -522,54 +523,67 @@ function stopAllSounds(){ Object.keys(AUDIO_FILES).forEach(stopSound); }
 
 /* ============================== UI helpers ============================== */
 var reels = [$("reel0"),$("reel1"),$("reel2")];
-var digits = reels.map(function(r){ return r.querySelector(".digit"); });
-var reelIntervals = [null,null,null];
-
-var bulbsEl = $("bulbs"), bulbEls = [];
-for(var b=0;b<15;b++){ var bi=document.createElement("i"); bulbsEl.appendChild(bi); bulbEls.push(bi); }
-var bulbTick = 0;
-setInterval(function(){
-  bulbTick++;
-  bulbEls.forEach(function(el,i){ el.classList.toggle("lit", (i+bulbTick)%3===0); });
-}, 450);
-
-function setBanner(main, sub, cls){
-  $("bannerMain").textContent = main;
-  $("bannerSub").textContent = sub||"";
-  $("banner").className = cls||"";
-}
-var bigTimer = null;
-function showBig(main, sub, cls, dur){
-  var bt = $("bigText");
-  $("bigMain").textContent = main; $("bigSub").textContent = sub||"";
-  bt.className = "show " + (cls||"");
-  var f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
-  if(bigTimer) clearTimeout(bigTimer);
-  bigTimer = setTimeout(function(){ bt.className=""; }, dur||1500);
-}
+var strips = reels.map(function(r){ return r.querySelector(".strip"); });
+var reelState = [0,1,2].map(function(){ return {pos:0, speed:0, dir:1, spinning:false, stopping:false, from:0, to:0, t0:0, dur:700}; });
 function digitClass(n){
   if(n===7) return "digit seven";
   if(n%2===1) return "digit odd";
   return "digit";
 }
-function setDigit(i, n){ digits[i].textContent = n; digits[i].className = digitClass(n); }
-function startReel(i, speed, reverse){
-  stopReelInterval(i);
+function cellH(i){ return Math.max(60, reels[i].clientHeight*0.72); }
+function buildStrips(){
+  strips.forEach(function(strip,i){
+    strip.innerHTML="";
+    for(var rep=0;rep<3;rep++) for(var n=1;n<=7;n++){
+      var cell=document.createElement("div"); cell.className="cell"; cell.style.height=cellH(i)+"px";
+      var d=document.createElement("div"); d.className=digitClass(n); d.textContent=n;
+      cell.appendChild(d); strip.appendChild(cell);
+    }
+    drawReel(i);
+  });
+}
+function drawReel(i){
+  var seq=cellH(i)*7, pos=((reelState[i].pos%seq)+seq)%seq;
+  strips[i].style.transform="translateY("+(-seq-pos-cellH(i)/2)+"px)";
+}
+function setDigit(i,n){ reelState[i].spinning=false; reelState[i].stopping=false; reelState[i].pos=(n-1)*cellH(i); drawReel(i); }
+var reelRaf=null, lastReelT=0;
+function reelLoop(t){
+  var dt=Math.min(0.05,(t-lastReelT)/1000||0.016); lastReelT=t;
+  var active=false;
+  reelState.forEach(function(rs,i){
+    if(rs.stopping){
+      active=true;
+      var k=Math.min(1,(t-rs.t0)/rs.dur), e=1-Math.pow(1-k,3);
+      rs.pos=rs.from+(rs.to-rs.from)*e;
+      if(k>=1){ rs.stopping=false; rs.pos=rs.to; }
+      drawReel(i);
+    } else if(rs.spinning){
+      active=true; rs.pos+=rs.dir*rs.speed*dt; drawReel(i);
+    }
+  });
+  reelRaf=active?requestAnimationFrame(reelLoop):null;
+}
+function ensureReelLoop(){ if(!reelRaf){ lastReelT=performance.now(); reelRaf=requestAnimationFrame(reelLoop); } }
+function speedPx(ms){ return ms<=50?1500:ms<=70?1150:ms<=95?880:ms<=140?620:ms<=190?460:ms<=270?310:ms<=340?225:165; }
+function startReel(i,speed,reverse){
+  var rs=reelState[i]; rs.spinning=true; rs.stopping=false; rs.dir=reverse?-1:1; rs.speed=speedPx(speed||92);
   reels[i].classList.add("spinning"); reels[i].classList.remove("stopped","dim");
-  var n = 1 + Math.floor(Math.random()*7);
-  reelIntervals[i] = setInterval(function(){
-    n = reverse ? (n<=1?7:n-1) : 1 + Math.floor(Math.random()*7);
-    setDigit(i, n);
-  }, speed||65);
+  ensureReelLoop();
 }
-function stopReelInterval(i){ if(reelIntervals[i]){ clearInterval(reelIntervals[i]); reelIntervals[i]=null; } }
-function stopReel(i, value){
-  stopReelInterval(i);
-  reels[i].classList.remove("spinning","dim");
-  setDigit(i, value);
-  reels[i].classList.remove("stopped"); void reels[i].offsetWidth; reels[i].classList.add("stopped");
+function stopReelInterval(i){ reelState[i].spinning=false; }
+function stopReel(i,value){
+  var rs=reelState[i], ch=cellH(i), seq=ch*7, target=(value-1)*ch;
+  var cur=((rs.pos%seq)+seq)%seq;
+  var delta=((target-cur)%seq+seq)%seq;
+  rs.from=rs.pos; rs.to=rs.pos+delta+seq*0.6; /* desacelera até alinhar no número */
+  rs.t0=performance.now(); rs.dur=750; rs.spinning=false; rs.stopping=true;
+  reels[i].classList.remove("spinning","dim"); reels[i].classList.add("stopped");
+  ensureReelLoop();
 }
-function stopAllReelIntervals(){ [0,1,2].forEach(stopReelInterval); reels.forEach(function(r){ r.classList.remove("spinning"); }); }
+function stopAllReelIntervals(){ [0,1,2].forEach(function(i){ reelState[i].spinning=false; reelState[i].stopping=false; reels[i].classList.remove("spinning"); }); }
+buildStrips(); setDigit(0,7); setDigit(1,7); setDigit(2,7);
+addEventListener("resize", buildStrips);
 
 var mainBtn = $("mainBtn");
 function refreshMainBtn(){
@@ -577,6 +591,7 @@ function refreshMainBtn(){
   if(state.phase==="standby"){ mainBtn.textContent = "EXPANDIR DOMÍNIO"; }
   else if(state.phase==="spinning"){ mainBtn.textContent = "↺ CONTINUA"; mainBtn.className="continua"; }
   else if(state.phase==="riichi"){ mainBtn.textContent = "↺ CONTINUA!"; mainBtn.className="continua hot"; }
+  else if(state.phase==="awaiting"){ mainBtn.textContent = "CHAMAR CENÁRIO"; }
   else if(state.phase==="paused"){ mainBtn.textContent = "RETOMAR GIROS"; }
   else if(state.phase==="fever"){ mainBtn.textContent = "ENCERRAR FEVER"; mainBtn.className="feverBtn"; }
   else { mainBtn.textContent = state.phase==="rewind" ? "REBOBINANDO…" : "…"; mainBtn.disabled = true; }
@@ -704,7 +719,7 @@ function showBeat(){
     var dt = $("dialogueText"); dt.textContent = beat[1]; dt.className = "";
     $("sceneHearts").textContent = ["♡ ♡ ♡","♥ ♡ ♡","♥ ♥ ♡"][Math.min(2,sceneStep)];
     sceneStep++;
-    playSound("fala", {loop:false, volume:0.5}); /* uma vez por fala, sem loop */
+    if(sceneStep===1) playSound("fala", {loop:false, volume:0.5}); /* só na abertura da cena, não repete nos cards */
     sceneTimer = setTimeout(showBeat, fastPace() ? 1750 : 4600);
   } else {
     showOutcome();
@@ -736,24 +751,24 @@ function weightedTarget(){
   var bag = [1,1,1,2,3,3,3,4,5,5,5,6,7,7,7,7,7];
   return bag[Math.floor(Math.random()*bag.length)];
 }
-function decideOutcome(){
+function decideOutcome(forceRiichi){
   if(state.presentation){
     state.presSpins++;
     if(state.presSpins===1) return {type:"riichi", target:7, willJackpot:false};
     return {type:"riichi", target:7, willJackpot:true};
   }
   var t = tierFor(state.multiplier);
-  if(Math.random() < t.riichi){
+  if(forceRiichi || Math.random() < t.riichi){
     return {type:"riichi", target:weightedTarget(), willJackpot:Math.random() < t.given};
   }
   var a = 1+Math.floor(Math.random()*7), c;
   do { c = 1+Math.floor(Math.random()*7); } while(c===a);
   return {type:"quick", nums:[a, 1+Math.floor(Math.random()*7), c]};
 }
-function startSpin(){
+function startSpin(forceRiichi){
   clearTimers();
   state.phase = "spinning"; state.spins++;
-  state.current = decideOutcome();
+  state.current = decideOutcome(forceRiichi);
   reels.forEach(function(r){ r.classList.remove("win"); });
   $("scene").classList.remove("open");
   [0,1,2].forEach(function(i){ startReel(i, fastPace() ? 62 : 92); });
@@ -770,11 +785,9 @@ function startSpin(){
         resolveMiss("SEM SORTE", "Giro rápido, sem Riichi. O domínio gira de novo…");
       });
     } else {
-      /* giro com importância: cilindros param um a um, desacelerando */
-      after(4500, function(){ startReel(0, 170); setBanner("QUASE PARANDO…", "Primeiro cilindro desacelera. Segura a aposta…"); });
-      after(6500, function(){ stopReel(0, state.current.nums[0]); setBanner(state.current.nums[0]+" — ? — ?", "Um já foi. Os outros dois ainda decidem…"); });
-      after(9500, function(){ startReel(2, 190); });
-      after(11500, function(){ stopReel(2, state.current.nums[2]); setBanner(state.current.nums[0]+" — ? — "+state.current.nums[2], "Só falta o central. “De novo” ainda rebobina!"); });
+      /* 1º e 3º cilindros desaceleram e param juntos, como no mangá */
+      after(6000, function(){ startReel(0, 190); startReel(2, 190); setBanner("QUASE PARANDO…", "Os cilindros das pontas desaceleram juntos…"); });
+      after(8500, function(){ stopReel(0, state.current.nums[0]); stopReel(2, state.current.nums[2]); setBanner(state.current.nums[0]+" — ? — "+state.current.nums[2], "Pontas paradas. Só falta o central. “De novo” ainda rebobina!"); });
       after(14000, function(){ startReel(1, 250); });
       after(16500, function(){ startReel(1, 390); });
       after(18500, function(){
@@ -818,12 +831,17 @@ function resolveMiss(main, sub){
   setBanner(main, sub + extra, "miss");
   after(fastPace() ? 1450 : 4500, nextOrPause);
 }
+function awaitScenario(main, sub){
+  state.phase = "awaiting";
+  setBanner(main || "AGUARDANDO CENÁRIO", sub || "Diga “cenário” para a roleta girar e chamar o Riichi.");
+  refreshMainBtn();
+}
 function nextOrPause(){
   if(state.paused){
     state.phase = "paused";
     setBanner("PAUSADO", "Toque em RETOMAR GIROS quando quiser continuar a aposta.");
     refreshMainBtn();
-  } else startSpin();
+  } else awaitScenario("AGUARDANDO CENÁRIO", "Diga “cenário” de novo para outra tentativa de Riichi.");
 }
 function pseudoSpin(source){
   if(state.phase!=="spinning" && state.phase!=="riichi") return;
@@ -843,7 +861,8 @@ function pseudoSpin(source){
   spawnBurst(20, [t.color,"#ffffff"]);
   after(820, function(){
     document.body.classList.remove("rewind");
-    startSpin();
+    stopAllReelIntervals();
+    awaitScenario("TEMPO REBOBINADO ×"+state.multiplier, "Diga “cenário” para girar com o multiplicador ativo.");
   });
 }
 function expandDomain(source){
@@ -852,10 +871,10 @@ function expandDomain(source){
   refreshMultiplier(); refreshMainBtn();
   playSound("expansao", {volume:0.95});
   showBig("坐殺博徒", "EXPANSÃO DE DOMÍNIO ・ IDLE DEATH GAMBLE", "", 1600);
-  setBanner("EXPANSÃO DE DOMÍNIO!", source==="voz" ? "Comando de voz reconhecido. A roleta desperta…" : "A roleta desperta…");
+  setBanner("EXPANSÃO DE DOMÍNIO!", "Domínio aberto. Agora diga “cenário” para a roleta girar.");
   reels.forEach(function(r){ r.classList.remove("dim","win"); });
   spawnBurst(46, ["#2bff88","#ff2e7e","#ffc93c","#ffffff"]);
-  after(1500, startSpin);
+  after(1500, function(){ awaitScenario("DOMÍNIO ABERTO", "A roleta só gira quando você disser “cenário”."); });
 }
 
 /* ============================== jackpot / fever ============================== */
@@ -903,7 +922,7 @@ function toStandby(main, sub){
   state.phase = state.started ? "standby" : "idle";
   state.paused = false; state.current = null;
   reels.forEach(function(r,i){ r.classList.remove("win"); r.classList.add("dim"); });
-  setDigit(0,7); digits[1].textContent="?"; digits[1].className="digit"; setDigit(2,7);
+  setDigit(0,7); setDigit(1,7); setDigit(2,7);
   setBanner(main||"DOMÍNIO EM ESPERA", sub||"Diga “Expansão de Domínio” ou toque no botão.");
   refreshMainBtn();
 }
@@ -914,6 +933,7 @@ function normalize(s){
   return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 }
 var EXPAND_WORDS = ["expansao","dominio","aposta mortal","ociosa","hakari","zasatsu","expandir","domain expansion","idle death"];
+var SCENARIO_WORDS = ["cenario","riichi","romance","scene","reachee"];
 var PSEUDO_WORDS = ["de novo","continua","again","keep going","rebobina","outra vez","mais uma","keep"];
 function handleTranscript(text){
   var t = normalize(text);
@@ -921,6 +941,9 @@ function handleTranscript(text){
   if(now - lastCommandAt < 1100) return;
   if(state.phase==="standby" && EXPAND_WORDS.some(function(w){ return t.indexOf(w)>-1; })){
     lastCommandAt = now; expandDomain("voz"); return;
+  }
+  if(state.phase==="awaiting" && SCENARIO_WORDS.some(function(w){ return t.indexOf(w)>-1; })){
+    lastCommandAt = now; startSpin(true); return;
   }
   if((state.phase==="spinning"||state.phase==="riichi") &&
      PSEUDO_WORDS.some(function(w){ return t.indexOf(w)>-1; })){
@@ -996,13 +1019,14 @@ mainBtn.addEventListener("click", function(){
   ensureCtx();
   if(state.phase==="standby") expandDomain("botao");
   else if(state.phase==="spinning" || state.phase==="riichi") pseudoSpin("botao");
-  else if(state.phase==="paused"){ state.paused=false; startSpin(); }
+  else if(state.phase==="awaiting"){ startSpin(true); }
+  else if(state.phase==="paused"){ state.paused=false; awaitScenario(); }
   else if(state.phase==="fever") endFever(false);
 });
 $("pauseBtn").addEventListener("click", function(){
   if(state.phase==="fever" || state.phase==="standby" || state.phase==="idle") return;
   state.paused = !state.paused;
-  if(!state.paused && state.phase==="paused") startSpin();
+  if(!state.paused && state.phase==="paused") awaitScenario();
   else refreshMainBtn();
 });
 $("micBtn").addEventListener("click", function(){
