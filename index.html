@@ -432,9 +432,9 @@
     <small>Troque pelos seus MP3 mantendo os nomes. O app procura em <code>assets/audios/</code> e depois em <code>audios/</code> (GitHub Pages); se um arquivo faltar, usa um som sintetizado no lugar, sem travar.</small>
     <ul class="fileList">
       <li><code>expansao.mp3</code> — ativação do domínio</li>
-      <li><code>giro.mp3</code> — roleta girando (loop)</li>
+      <li><code>rolando.mp3</code> — roleta girando (loop)</li>
       <li><code>riichi.mp3</code> — alerta de Riichi (opcional)</li>
-      <li><code>fala.mp3</code> — vozinha tipo The Sims durante a cena de romance (opcional, loop)</li>
+      <li><code>fala.mp3</code> — vozinha tipo The Sims, uma vez a cada fala da cena de romance (opcional)</li>
       <li><code>pseudo_giro.mp3</code> — rebobinar / “again”</li>
       <li><code>jackpot.mp3</code> — música do Fever (loop)</li>
     </ul></div></div>
@@ -460,7 +460,7 @@ function clearTimers(){ timers.forEach(clearTimeout); timers = []; if(sceneTimer
 /* ============================== audio ============================== */
 var AUDIO_FILES = {
   expansao:["audios/expansao.mp3"],
-  giro:["audios/giro.mp3"],
+  rolando:["audios/rolando.mp3"],
   riichi:["audios/riichi.mp3"],
   fala:["audios/fala.mp3"],
   pseudo_giro:["audios/pseudo_giro.mp3"],
@@ -487,11 +487,11 @@ function synthPlay(name, loop){
   if(name==="expansao"){ beep(110,1.6,"sine",0.5,38); [523,659,784,1047].forEach(function(f,i){ beep(f,0.9,"triangle",0.12,null,0.4+i*0.13); }); }
   else if(name==="riichi"){ for(var i=0;i<4;i++){ beep(880,0.15,"square",0.07,null,i*0.36); beep(1175,0.15,"square",0.07,null,i*0.36+0.18); } }
   else if(name==="pseudo_giro"){ beep(1600,0.55,"sawtooth",0.12,180); beep(200,0.35,"square",0.09,1400,0.5); }
-  else if(name==="giro" && loop && !synthLoops.giro){
-    synthLoops.giro = setInterval(function(){ beep(1400+Math.random()*500,0.03,"square",0.03); }, 150);
+  else if(name==="rolando" && loop && !synthLoops.rolando){
+    synthLoops.rolando = setInterval(function(){ beep(1400+Math.random()*500,0.03,"square",0.03); }, 150);
   }
-  else if(name==="fala" && loop && !synthLoops.fala){
-    synthLoops.fala = setInterval(function(){ beep(520+Math.random()*520,0.09,"triangle",0.045,700+Math.random()*500); }, 210);
+  else if(name==="fala"){
+    for(var fi=0;fi<3;fi++) beep(520+Math.random()*520,0.09,"triangle",0.045,700+Math.random()*500,fi*0.16);
   }
   else if(name==="jackpot" && loop && !synthLoops.jackpot){
     var notes=[440,523,659,784,659,880,784,659], i2=0;
@@ -704,7 +704,7 @@ function showBeat(){
     var dt = $("dialogueText"); dt.textContent = beat[1]; dt.className = "";
     $("sceneHearts").textContent = ["♡ ♡ ♡","♥ ♡ ♡","♥ ♥ ♡"][Math.min(2,sceneStep)];
     sceneStep++;
-    playSound("fala", {loop:true, volume:0.32});
+    playSound("fala", {loop:false, volume:0.5}); /* uma vez por fala, sem loop */
     sceneTimer = setTimeout(showBeat, fastPace() ? 1750 : 4600);
   } else {
     showOutcome();
@@ -757,7 +757,7 @@ function startSpin(){
   reels.forEach(function(r){ r.classList.remove("win"); });
   $("scene").classList.remove("open");
   [0,1,2].forEach(function(i){ startReel(i, fastPace() ? 62 : 92); });
-  playSound("giro", {loop:true, volume:0.55});
+  playSound("rolando", {loop:true, volume:0.55});
   setBanner("GIRANDO…", state.multiplier>1
     ? "Multiplicador ×"+state.multiplier+" ativo — diga “de novo” pra rebobinar de novo."
     : "Diga “de novo” ou toque em CONTINUA pra rebobinar e subir o multiplicador.");
@@ -765,7 +765,7 @@ function startSpin(){
   if(state.current.type==="quick"){
     if(fastPace()){
       after(1500, function(){
-        stopSound("giro");
+        stopSound("rolando");
         state.current.nums.forEach(function(n,i){ stopReel(i,n); });
         resolveMiss("SEM SORTE", "Giro rápido, sem Riichi. O domínio gira de novo…");
       });
@@ -778,7 +778,7 @@ function startSpin(){
       after(14000, function(){ startReel(1, 250); });
       after(16500, function(){ startReel(1, 390); });
       after(18500, function(){
-        stopSound("giro");
+        stopSound("rolando");
         stopReel(1, state.current.nums[1]);
         resolveMiss("SEM SORTE", "Sem Riichi dessa vez. O domínio respira… e gira de novo.");
       });
@@ -800,7 +800,7 @@ function startSpin(){
 function resolveRiichi(){
   if(state.phase!=="riichi") return;
   if(sceneTimer){ clearTimeout(sceneTimer); sceneTimer=null; }
-  stopSound("giro"); stopSound("fala");
+  stopSound("rolando"); stopSound("fala");
   var target = state.current.target, win = state.current.willJackpot;
   var center = win ? target : (target===7 ? 6 : target===1 ? 2 : target + (Math.random()<0.5?-1:1));
   stopReel(1, center);
@@ -828,7 +828,7 @@ function nextOrPause(){
 function pseudoSpin(source){
   if(state.phase!=="spinning" && state.phase!=="riichi") return;
   clearTimers();
-  stopSound("giro"); stopSound("riichi"); stopSound("fala");
+  stopSound("rolando"); stopSound("riichi"); stopSound("fala");
   $("scene").classList.remove("open");
   state.phase = "rewind";
   state.multiplier = Math.min(7, state.multiplier+1);
@@ -1038,7 +1038,7 @@ function setSound(on){
   $("swSound").setAttribute("aria-checked", on ? "true" : "false");
   if(!on) stopAllSounds();
   else if(state.phase==="fever") playSound("jackpot",{loop:true,volume:0.92});
-  else if(state.phase==="spinning"||state.phase==="riichi") playSound("giro",{loop:true,volume:0.55});
+  else if(state.phase==="spinning"||state.phase==="riichi") playSound("rolando",{loop:true,volume:0.55});
 }
 $("soundBtn").addEventListener("click", function(){ setSound(!state.sound); });
 $("resetBtn").addEventListener("click", function(){

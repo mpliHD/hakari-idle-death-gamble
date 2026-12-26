@@ -16,7 +16,7 @@ Abra o `index.html` no celular ou acesse a versão publicada no GitHub Pages.
 - 3 cilindros de 1 a 7, ímpares em destaque
 - Cada giro dura 20–30 segundos com suspense: cilindros param um a um desacelerando (ajuste "Giros rápidos" encurta pra testar; Modo Apresentação também usa o ritmo curto)
 - Modo Riichi, com 1º e 3º cilindros parando iguais e o central girando em loop desacelerado
-- Cenas de romance estilo visual novel durante o Riichi, com tempo de leitura por fala e vozinha de fundo opcional (`audios/fala.mp3`)
+- Cenas de romance estilo visual novel durante o Riichi, com tempo de leitura por fala e vozinha opcional a cada fala (`audios/fala.mp3`)
 - Pseudo-giro com multiplicador crescente e chance maior de jackpot
 - Modo Jackpot de 4 minutos e 11 segundos com aura, partículas e giros automáticos
 - Comandos de voz em pt-BR e en-US via Web Speech API, com botões de plano B
@@ -27,9 +27,9 @@ Abra o `index.html` no celular ou acesse a versão publicada no GitHub Pages.
 Coloque os arquivos na pasta `audios/` com estes nomes. Se algum faltar, o app ignora o erro e continua funcionando.
 
 - `audios/expansao.mp3`
-- `audios/giro.mp3`
+- `audios/rolando.mp3`
 - `audios/riichi.mp3` (opcional)
-- `audios/fala.mp3` (opcional, vozinha tipo The Sims em loop durante a cena de romance)
+- `audios/fala.mp3` (opcional, vozinha tipo The Sims, uma vez a cada fala da cena)
 - `audios/pseudo_giro.mp3`
 - `audios/jackpot.mp3`
 
