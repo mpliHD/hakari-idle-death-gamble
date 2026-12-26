@@ -585,6 +585,20 @@ function stopAllReelIntervals(){ [0,1,2].forEach(function(i){ reelState[i].spinn
 buildStrips(); setDigit(0,7); setDigit(1,7); setDigit(2,7);
 addEventListener("resize", buildStrips);
 
+function setBanner(main, sub, cls){
+  $("bannerMain").textContent = main;
+  $("bannerSub").textContent = sub||"";
+  $("banner").className = cls||"";
+}
+var bigTimer = null;
+function showBig(main, sub, cls, dur){
+  var bt = $("bigText");
+  $("bigMain").textContent = main; $("bigSub").textContent = sub||"";
+  bt.className = "show " + (cls||"");
+  var f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+  if(bigTimer) clearTimeout(bigTimer);
+  bigTimer = setTimeout(function(){ bt.className=""; }, dur||1500);
+}
 var mainBtn = $("mainBtn");
 function refreshMainBtn(){
   mainBtn.className = ""; mainBtn.disabled = false;
