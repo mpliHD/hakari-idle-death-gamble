@@ -408,8 +408,8 @@
       <div>↺ Durante o giro ou o Riichi, diga <b class="gold">“de novo!”</b> / <b class="gold">“continua!”</b> para rebobinar e subir o multiplicador.</div>
       <div>★ <b class="gold">Modo Apresentação</b> (topo) força Riichi e Jackpot em 2 giros, pra foto e vídeo.</div>
     </div>
-    <button id="startBtn">INICIAR MODO COSPLAY</button>
-    <div id="startNote">O toque libera o áudio e pede o microfone (Web Speech API, pt-BR / en-US). Sem microfone ou em ambiente barulhento, todos os comandos têm botão na tela. Dica: ative <b>Tela cheia</b> e <b>Tela acesa</b> no topo antes da foto.</div>
+    <button id="startBtn">1º TOQUE: INICIAR MODO COSPLAY</button>
+    <div id="startNote">Este primeiro toque é obrigatório: libera o áudio e pede o microfone. Depois dele, fale “expansão de domínio” e “cenário”. (Web Speech API, pt-BR / en-US). Sem microfone ou em ambiente barulhento, todos os comandos têm botão na tela. Dica: ative <b>Tela cheia</b> e <b>Tela acesa</b> no topo antes da foto.</div>
   </div>
 </div>
 
@@ -939,8 +939,18 @@ function handleTranscript(text){
   var t = normalize(text);
   var now = Date.now();
   if(now - lastCommandAt < 1100) return;
-  if(state.phase==="standby" && EXPAND_WORDS.some(function(w){ return t.indexOf(w)>-1; })){
-    lastCommandAt = now; expandDomain("voz"); return;
+  if((state.phase==="idle"||state.phase==="standby") && EXPAND_WORDS.some(function(w){ return t.indexOf(w)>-1; })){
+    lastCommandAt = now;
+    if(state.phase==="idle"){ startCosplay(); setTimeout(function(){ expandDomain("voz"); }, 350); }
+    else expandDomain("voz");
+    return;
+  }
+  if((state.phase==="idle"||state.phase==="standby") && SCENARIO_WORDS.some(function(w){ return t.indexOf(w)>-1; })){
+    lastCommandAt = now;
+    if(state.phase==="idle") startCosplay();
+    expandDomain("voz");
+    setTimeout(function(){ if(state.phase==="awaiting") startSpin(true); }, 1900);
+    return;
   }
   if(state.phase==="awaiting" && SCENARIO_WORDS.some(function(w){ return t.indexOf(w)>-1; })){
     lastCommandAt = now; startSpin(true); return;
@@ -1100,14 +1110,17 @@ $("langPt").addEventListener("click", function(){ setLang("pt-BR"); });
 $("langEn").addEventListener("click", function(){ setLang("en-US"); });
 
 /* start */
-$("startBtn").addEventListener("click", function(){
+function startCosplay(){
+  if(state.started) return;
   state.started = true;
   ensureCtx(); /* desbloqueia o AudioContext no gesto do usuário */
   $("startOverlay").classList.add("hidden");
   toStandby("DOMÍNIO EM ESPERA", "Diga “Expansão de Domínio” — ou toque em EXPANDIR DOMÍNIO.");
   startRecognition();
   requestWake();
-});
+}
+$("startBtn").addEventListener("click", startCosplay);
+$("startOverlay").addEventListener("click", startCosplay);
 
 /* init */
 setSound(true);
